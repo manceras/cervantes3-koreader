@@ -1,0 +1,18 @@
+[Unit]
+Description=KOSync self-hosted (sincronización de progreso de KOReader)
+After=network.target
+
+[Service]
+Type=simple
+# Ajusta User y las rutas a tu VM:
+User=USUARIO
+Environment=KOSYNC_HOST=127.0.0.1
+Environment=KOSYNC_PORT=7200
+Environment=KOSYNC_DB=/home/USUARIO/kosync/kosync.sqlite3
+ExecStart=/usr/bin/python3 /home/USUARIO/kosync/kosync_server.py
+Restart=on-failure
+RestartSec=3
+# El SQLite y el server viven en /home/USUARIO/kosync (crea la carpeta)
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,31 @@
+# Bloque de Caddy para el KOSync self-host.
+# KOReader usa su propia autenticación (cabeceras x-auth-*), así que este sitio
+# NO lleva basic_auth. El puerto 7200 es donde escucha kosync_server.py en local.
+#
+# IMPORTANTE: el CA bundle de KOReader incluye raíces ISRG (Let's Encrypt) pero
+# NO ZeroSSL. Forzamos el emisor Let's Encrypt para que el certificado valide en
+# el lector.
+
+sync.TUDOMINIO {
+    tls {
+        issuer acme {
+            dir https://acme-v02.api.letsencrypt.org/directory
+        }
+    }
+    reverse_proxy 127.0.0.1:7200
+}
+
+# --- Alternativa sin subdominio (si no quieres tocar DNS) -------------------
+# En el bloque de panel.TUDOMINIO, un handle exento de basic_auth:
+#
+#   panel.TUDOMINIO {
+#       handle /kosync/* {
+#           uri strip_prefix /kosync
+#           reverse_proxy 127.0.0.1:7200
+#       }
+#       # ... (el resto del panel, con su basic_auth) ...
+#   }
+#
+# En ese caso, el "Custom sync server" de KOReader sería https://panel.TUDOMINIO/kosync
+# Comprueba que KOReader concatena bien la base_url con /users/create (el subdominio
+# es más fiable porque evita cualquier duda con el prefijo de ruta).
