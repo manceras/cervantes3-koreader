@@ -193,7 +193,8 @@ panel web puedes verlas (tiempo, páginas, rachas, progreso por libro, reto anua
 hasta comparar varias personas en una "liga".
 
 👉 **El panel y el uploader están en su propio repositorio:**
-**[REPO DEL PANEL — pendiente de enlazar]** · <!-- TODO: URL del repo del panel -->
+**[manceras/cervantes3-panel](https://github.com/manceras/cervantes3-panel)**
+(repositorio aparte; si está en privado, el enlace dará 404 hasta hacerlo público).
 
 Resumen de cómo sube las stats el Cervantes (el detalle, en ese repo):
 
