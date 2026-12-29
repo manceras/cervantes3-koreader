@@ -1,0 +1,7 @@
+# Artefactos de trabajo (no versionar)
+*.calibre
+biblioteca_ls.txt
+*.sqlite3
+__pycache__/
+*.pyc
+.DS_Store
