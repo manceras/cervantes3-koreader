@@ -9,28 +9,35 @@ Implementa los 4 endpoints que habla el plugin `kosync` de KOReader:
   GET  /healthcheck           estado                               -> 200
 
 Autenticación: cabeceras `x-auth-user` y `x-auth-key`, donde
-`x-auth-key = md5(password)`. KOReader calcula ese md5 en el cliente, así que
+`x-auth-key = md5(password)`. KOReader calcula ese md5 **en el cliente**, así que
 este servidor NUNCA ve la contraseña real (solo su md5).
 
-Almacenamiento: SQLite. Sin dependencias externas (solo stdlib), igual que el
-servidor del panel. Pensado para ir detrás de Caddy (TLS) y SIN basic_auth
-(KOReader trae su propia autenticación por cabeceras).
+El cuerpo de las peticiones se parsea de forma robusta: JSON, form-urlencoded,
+Transfer-Encoding: chunked o parámetros en el querystring (distintos clientes de
+KOReader los mandan de formas distintas).
+
+Almacenamiento: SQLite. Sin dependencias externas (solo stdlib). Pensado para ir
+detrás de Caddy (TLS) y SIN basic_auth (KOReader trae su propia autenticación).
 
 Variables de entorno:
-  KOSYNC_DB    ruta del SQLite (por defecto junto a este fichero)
-  KOSYNC_HOST  interfaz de escucha (por defecto 127.0.0.1, detrás de Caddy)
-  KOSYNC_PORT  puerto (por defecto 8090)
+  KOSYNC_DB     ruta del SQLite (por defecto junto a este fichero)
+  KOSYNC_HOST   interfaz de escucha (por defecto 127.0.0.1, detrás de Caddy)
+  KOSYNC_PORT   puerto (por defecto 8090)
+  KOSYNC_DEBUG  si está definido, loguea metadatos de cada create (sin valores)
 """
 import json
 import os
 import sqlite3
+import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("KOSYNC_DB", os.path.join(_HERE, "kosync.sqlite3"))
 HOST = os.environ.get("KOSYNC_HOST", "127.0.0.1")
 PORT = int(os.environ.get("KOSYNC_PORT", "8090"))
+DEBUG = bool(os.environ.get("KOSYNC_DEBUG"))
 CONTENT_TYPE = "application/json"
 
 
@@ -52,7 +59,7 @@ def db():
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "kosync-selfhost/1.0"
+    server_version = "kosync-selfhost/1.1"
     protocol_version = "HTTP/1.1"
 
     def _send(self, code, obj):
@@ -63,17 +70,57 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _read_body(self):
+    def _read_raw(self):
+        """Lee el cuerpo respetando Content-Length o Transfer-Encoding: chunked."""
+        te = (self.headers.get("Transfer-Encoding") or "").lower()
+        if "chunked" in te:
+            data = b""
+            while True:
+                line = self.rfile.readline()
+                if not line:
+                    break
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    size = int(line.split(b";", 1)[0], 16)
+                except ValueError:
+                    break
+                if size == 0:
+                    self.rfile.readline()  # CRLF final
+                    break
+                data += self.rfile.read(size)
+                self.rfile.readline()  # CRLF tras el chunk
+            return data
         try:
             n = int(self.headers.get("Content-Length") or 0)
         except ValueError:
-            return {}
-        if n <= 0:
-            return {}
+            n = 0
+        return self.rfile.read(n) if n > 0 else b""
+
+    def _params(self):
+        """Parámetros de la petición: cuerpo (JSON o form) y, de reserva, querystring."""
+        out = {}
+        raw = self._read_raw()
+        text = (raw or b"").decode("utf-8", "replace").strip()
+        if text:
+            try:
+                obj = json.loads(text)
+                if isinstance(obj, dict):
+                    out.update(obj)
+            except Exception:
+                try:
+                    for k, v in parse_qs(text, keep_blank_values=True).items():
+                        out[k] = v[0]
+                except Exception:
+                    pass
+        # Reserva: parámetros en el querystring de la URL
         try:
-            return json.loads(self.rfile.read(n) or b"{}")
+            for k, v in parse_qs(urlparse(self.path).query).items():
+                out.setdefault(k, v[0])
         except Exception:
-            return {}
+            pass
+        return out
 
     def _auth(self, conn):
         user = self.headers.get("x-auth-user")
@@ -92,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- GET -------------------------------------------------------------
     def do_GET(self):
-        path = self.path.split("?", 1)[0]
+        path = urlparse(self.path).path
         if path == "/healthcheck":
             return self._send(200, {"state": "OK"})
         conn = db()
@@ -128,13 +175,19 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- POST ------------------------------------------------------------
     def do_POST(self):
-        path = self.path.split("?", 1)[0]
+        path = urlparse(self.path).path
         conn = db()
         try:
             if path == "/users/create":
-                b = self._read_body()
-                username = (b.get("username") or "").strip()
-                userkey = b.get("password") or ""   # ya es md5(password)
+                p = self._params()
+                if DEBUG:
+                    print("DEBUG create: ctype=%r clen=%r te=%r keys=%r" % (
+                        self.headers.get("Content-Type"),
+                        self.headers.get("Content-Length"),
+                        self.headers.get("Transfer-Encoding"),
+                        sorted(p.keys())), file=sys.stderr, flush=True)
+                username = str(p.get("username") or "").strip()
+                userkey = str(p.get("password") or "").strip()
                 if not username or not userkey:
                     return self._send(400, {"code": 2003, "message": "Invalid request"})
                 exists = conn.execute(
@@ -157,15 +210,15 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- PUT -------------------------------------------------------------
     def do_PUT(self):
-        path = self.path.split("?", 1)[0]
+        path = urlparse(self.path).path
         conn = db()
         try:
             if path == "/syncs/progress":
                 user = self._auth(conn)
                 if not user:
                     return self._send(401, {"code": 2001, "message": "Unauthorized"})
-                b = self._read_body()
-                doc = b.get("document")
+                p = self._params()
+                doc = p.get("document")
                 if not doc:
                     return self._send(400, {"code": 2003, "message": "Invalid request"})
                 ts = int(time.time())
@@ -177,8 +230,8 @@ class Handler(BaseHTTPRequestHandler):
                     "progress=excluded.progress, percentage=excluded.percentage, "
                     "device=excluded.device, device_id=excluded.device_id, "
                     "timestamp=excluded.timestamp",
-                    (user, doc, str(b.get("progress") or ""), b.get("percentage"),
-                     b.get("device"), b.get("device_id"), ts),
+                    (user, doc, str(p.get("progress") or ""), p.get("percentage"),
+                     p.get("device"), p.get("device_id"), ts),
                 )
                 conn.commit()
                 return self._send(200, {"document": doc, "timestamp": ts})
