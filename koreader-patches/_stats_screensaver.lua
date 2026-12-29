@@ -92,6 +92,20 @@ local function fetch_stats()
         end
     end
 
+    -- Posición real de lectura del libro actual (percent_finished del sidecar),
+    -- no las páginas "pasadas": si has saltado por el índice, esto refleja dónde estás.
+    local bpercent
+    local lastfile = G_reader_settings and G_reader_settings:readSetting("lastfile")
+    if lastfile then
+        local okds, DocSettings = pcall(require, "docsettings")
+        if okds and DocSettings:hasSidecarFile(lastfile) then
+            local ds = DocSettings:open(lastfile)
+            bpercent = ds:readSetting("percent_finished")
+            local dp = ds:readSetting("doc_pages")
+            if dp and (tonumber(bpages) or 0) <= 0 then bpages = dp end
+        end
+    end
+
     return {
         year = nd.year,
         libros = tonumber(libros) or 0,
@@ -105,6 +119,7 @@ local function fetch_stats()
             title = btitle,
             pages = tonumber(bpages) or 0,
             read = tonumber(bread) or 0,
+            percent = bpercent,
         },
     }
 end
@@ -227,13 +242,22 @@ local function draw(st, W, H)
     end
     local barh = math.floor(H * 0.011)
     local barw = W - 2 * M_
-    local pct = (st.book.pages > 0) and math.min(1, st.book.read / st.book.pages) or 0
+    -- Progreso real: posición (percent_finished) si la hay; si no, páginas leídas.
+    local pct
+    if st.book.percent then
+        pct = math.min(1, math.max(0, st.book.percent))
+    elseif st.book.pages > 0 then
+        pct = math.min(1, st.book.read / st.book.pages)
+    else
+        pct = 0
+    end
     rect(M_, y, barw, barh, C(0xE6))
     rect(M_, y, barw * pct, barh, C(0x28))
     y = y + barh + math.floor(H * 0.012)
     text(M_, y, string.format("%d%%", math.floor(pct * 100 + 0.5)), 18, false, GRAY)
     if st.book.pages > 0 then
-        local pg = string.format("pág. %d de %d", st.book.read, st.book.pages)
+        local cur_page = math.floor(pct * st.book.pages + 0.5)
+        local pg = string.format("pág. %d de %d", cur_page, st.book.pages)
         local pw = measure(pg, 18, false)
         text(W - M_ - pw, y, pg, 18, false, GRAY)
     end
