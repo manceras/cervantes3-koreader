@@ -164,10 +164,20 @@ Flujo resumido (ver [`library-tools/README.md`](library-tools/README.md) para el
 
 ## Fase 4 — Botón Home
 
-El Cervantes 3 tiene **una sola tecla física** (keycode 61 → "Home"). En KOReader,
-una pulsación ya abre el explorador de archivos. El parche
+El Cervantes 3 tiene **una sola tecla física** (keycode 61 → "Home"). El parche
 [`koreader-patches/2-home-double-suspend.lua`](koreader-patches/2-home-double-suspend.lua)
-añade: **doble pulsación de Home → suspender** (se despierta con el botón de encendido).
+convierte esa única tecla en tres gestos:
+
+| Gesto | Acción |
+|-------|--------|
+| 1 pulsación corta | acción Home original (explorador de archivos) |
+| 2 pulsaciones | suspender (se despierta con el botón de encendido) |
+| mantener pulsado (≥0,5 s) | encender / apagar la luz (frontlight) |
+
+Como el botón es `gpio-keys` **sin autorepeat**, el patch mide el tiempo entre el
+evento `KeyPress` (pulsar) y `KeyRelease` (soltar) para distinguir el "mantener
+pulsado", y una ventana de 0,4 s para distinguir 1 de 2 toques. Incluye una red de
+seguridad: si el evento de soltar no llegara, abre el explorador igualmente.
 
 Instalación:
 
@@ -182,7 +192,7 @@ El prefijo `2-` hace que se aplique en prioridad *late* (tras cargar la UI). Si 
 user patch falla, KOReader **no se rompe**: muestra un aviso y sigue.
 
 > Coste: la pulsación simple tarda ~0,4 s en abrir el explorador (hay que esperar por
-> si llega una segunda pulsación). Ajusta `DOUBLE_INTERVAL` en el `.lua` a tu gusto.
+> si llega una segunda pulsación). Ajusta `HOLD_MS` y `DOUBLE_MS` en el `.lua` a tu gusto.
 
 ---
 
