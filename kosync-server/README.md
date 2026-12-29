@@ -38,7 +38,7 @@ curl -s localhost:7299/users/auth -H "x-auth-user: yo" -H "x-auth-key: $KEY"
 ```
 
 Variables: `KOSYNC_DB` (ruta del SQLite), `KOSYNC_HOST` (def. `127.0.0.1`),
-`KOSYNC_PORT` (def. `7200`).
+`KOSYNC_PORT` (def. `8090`).
 
 ## Desplegar (detrás de Caddy)
 
@@ -46,7 +46,7 @@ Variables: `KOSYNC_DB` (ruta del SQLite), `KOSYNC_HOST` (def. `127.0.0.1`),
 2. Instala el servicio con [`kosync.service`](kosync.service) (ajusta `User` y
    rutas), `systemctl enable --now kosync`.
 3. Añade el bloque de [`Caddyfile.snippet`](Caddyfile.snippet) a tu Caddy para
-   publicar `sync.TUDOMINIO` → `127.0.0.1:7200`, **sin basic_auth** y con el
+   publicar `sync.TUDOMINIO` → `127.0.0.1:8090`, **sin basic_auth** y con el
    emisor **Let's Encrypt** (el CA bundle de KOReader no trae ZeroSSL).
 4. Crea el registro **DNS** `sync.TUDOMINIO` → IP de la VM.
 

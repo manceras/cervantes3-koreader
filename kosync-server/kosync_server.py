@@ -19,7 +19,7 @@ servidor del panel. Pensado para ir detrás de Caddy (TLS) y SIN basic_auth
 Variables de entorno:
   KOSYNC_DB    ruta del SQLite (por defecto junto a este fichero)
   KOSYNC_HOST  interfaz de escucha (por defecto 127.0.0.1, detrás de Caddy)
-  KOSYNC_PORT  puerto (por defecto 7200)
+  KOSYNC_PORT  puerto (por defecto 8090)
 """
 import json
 import os
@@ -30,7 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 _HERE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("KOSYNC_DB", os.path.join(_HERE, "kosync.sqlite3"))
 HOST = os.environ.get("KOSYNC_HOST", "127.0.0.1")
-PORT = int(os.environ.get("KOSYNC_PORT", "7200"))
+PORT = int(os.environ.get("KOSYNC_PORT", "8090"))
 CONTENT_TYPE = "application/json"
 
 
