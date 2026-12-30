@@ -119,6 +119,13 @@ Bajo KOReader, el acceso remoto cambia: KOReader trae su **propio servidor SSH**
 *Menú → red → SSH server*. (El telnet del punto anterior solo existe en la interfaz
 de fábrica.)
 
+> ⚠️ **Importante:** KOReader mantiene el Wi-Fi (y por tanto el SSH) vivo **solo
+> mientras tienes abierta esa pantalla de *Menú → red***. Si la cierras, al suspender
+> el lector apaga el Wi-Fi y el SSH se cae. Para trabajar por SSH durante un rato,
+> deja esa sección del menú abierta; si pierdes el acceso, vuelve a abrirla. Además la
+> IP suele cambiar (DHCP), por eso los scripts reintentan con `nmap -p2222` hasta
+> engancharlo.
+
 ```bash
 # conectarte al KOReader del lector:
 sshpass -p '' ssh -p 2222 -o PreferredAuthentications=password \
